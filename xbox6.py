@@ -2593,7 +2593,7 @@ class _DiscUnit:
         vals = np.linspace(0.0, 1.0, self._BAR_STEPS + 1, dtype=np.float32)
         lengths = (max_len * (0.035 + 0.965 * vals))[:, None]
         hw_outs = (base_hw * (1.0 + 0.45 * vals))[:, None]
-        bar_alphas = ((125.0 + 130.0 * np.clip(vals * 1.4, 0.0, 1.0)) / 255.0)[:, None]
+        bar_alphas = ((170.0 + 85.0 * np.clip(vals * 1.4, 0.0, 1.0)) / 255.0)[:, None]
         glow_r = np.float32(2.3 * UI_SCALE)
         glow_ext = np.float32(1.8 * UI_SCALE)
 
@@ -2823,18 +2823,18 @@ class _DiscUnit:
                 c0, c1 = (shell_rad - r_core) * ss, (shell_rad + r_core) * ss
                 hd.ellipse((c0, c0, c1, c1), fill=(10, 14, 24, 248))
                 a0, a1 = (shell_rad - r_arc) * ss, (shell_rad + r_arc) * ss
-                hd.arc((a0, a0, a1, a1), start=135, end=405, fill=(32, 40, 58, 135), width=aw)
-                hd_h.arc((a0, a0, a1, a1), start=135, end=405, fill=(56, 68, 96, 105), width=aw)
+                track_col = _lerp_rgb((32, 40, 58), self.glow_rgb, 0.25)
+                track_hud_col = _lerp_rgb((56, 68, 96), self.glow_rgb, 0.30)
+                hd.arc((a0, a0, a1, a1), start=135, end=405, fill=(*track_col, 135), width=aw)
+                hd_h.arc((a0, a0, a1, a1), start=135, end=405, fill=(*track_hud_col, 115), width=aw)
                 if idx > 0:
                     end_a = 135.0 + 270.0 * rpm
                     acol = _lerp_rgb(self.glow_rgb, (255, 255, 255), 0.26 * rpm)
                     hd.arc((a0, a0, a1, a1), start=135, end=end_a, fill=(*acol, int(155 + 95 * rpm)), width=aw)
                     hd_h.arc((a0, a0, a1, a1), start=135, end=end_a, fill=(*acol, min(255, int(175 + 80 * rpm))), width=aw)
-                    rim_col = _lerp_rgb(self.glow_rgb, (255, 255, 255), 0.35 * rpm)
-                    rim_alpha = int(170 + 80 * rpm)
-                else:
-                    rim_col = (64, 76, 102)
-                    rim_alpha = 145
+                lit = max(0.35, rpm)
+                rim_col = _lerp_rgb(self.glow_rgb, (255, 255, 255), 0.35 * lit)
+                rim_alpha = int(170 + 80 * clamp(lit))
                 rim_w = max(2, int(round((1.3 + 1.1 * rpm) * UI_SCALE * ss)))
                 hd.ellipse((c0, c0, c1, c1), outline=(*rim_col, rim_alpha), width=rim_w)
                 hd_h.ellipse((c0 - ss, c0 - ss, c1 + ss, c1 + ss), outline=(4, 8, 16, 76), width=rim_w + 2 * ss)
@@ -2870,10 +2870,14 @@ class _DiscUnit:
                 d_blade = ImageDraw.Draw(l_blade, "RGBA")
                 d_hi = ImageDraw.Draw(l_hi, "RGBA")
 
-                idle_metal = (76, 88, 112)
-                blade_col = _lerp_rgb(idle_metal, self.glow_rgb, 0.26 + 0.70 * rpm_val) if running else idle_metal
-                soft_hi = _lerp_rgb(blade_col, (255, 255, 255), 0.44 if running else 0.16)
-                dot_col = _lerp_rgb(self.glow_rgb, (255, 255, 255), 0.56 * rpm_val) if running else (82, 94, 118)
+                base_tint = _lerp_rgb((28, 38, 56), self.glow_rgb, 0.76)
+                blade_col = _lerp_rgb(base_tint, self.glow_rgb, 0.25 + 0.75 * rpm_val)
+                soft_hi = _lerp_rgb(blade_col, (255, 255, 255), 0.38 + 0.12 * rpm_val)
+                dot_col = _lerp_rgb(self.glow_rgb, (255, 255, 255), 0.18 + 0.42 * rpm_val)
+                blade_alpha = int(218 + 14 * rpm_val)
+                hi_alpha = int(52 + 16 * rpm_val)
+                hub_outline_alpha = int(205 + 20 * rpm_val)
+                dot_alpha = int(228 + 14 * rpm_val)
                 hub_w = max(2, int(round(1.5 * UI_SCALE * ss)))
 
                 for ai in range(self._ROTOR_ANGLES):
@@ -2909,23 +2913,23 @@ class _DiscUnit:
                     for b in range(n_blades):
                         ba = base_ang + (2.0 * math.pi * b / n_blades)
                         poly = self._classic_fan_blade(mx_s, my_s, ba, rh_s, rt_s, root_hw, tip_hw, tilt)
-                        d_blade.polygon(poly, fill=(*blade_col, 228 if running else 178))
+                        d_blade.polygon(poly, fill=(*blade_col, blade_alpha))
                         inner_poly = self._classic_fan_blade(
                             mx_s, my_s, ba + math.radians(2.5),
                             rh_s + (rt_s - rh_s) * 0.16,
                             rt_s - (rt_s - rh_s) * 0.14,
                             root_hw * 0.55, tip_hw * 0.58, tilt * 0.85,
                         )
-                        d_hi.polygon(inner_poly, fill=(*soft_hi, 64 if running else 26))
+                        d_hi.polygon(inner_poly, fill=(*soft_hi, hi_alpha))
 
                     d_hi.ellipse(
                         (mx_s - rh_s, my_s - rh_s, mx_s + rh_s, my_s + rh_s),
                         fill=(16, 22, 36, 235),
-                        outline=(*soft_hi, 220 if running else 135),
+                        outline=(*soft_hi, hub_outline_alpha),
                         width=hub_w,
                     )
                     r_dot = rh_s * 0.46
-                    d_hi.ellipse((mx_s - r_dot, my_s - r_dot, mx_s + r_dot, my_s + r_dot), fill=(*dot_col, 240 if running else 155))
+                    d_hi.ellipse((mx_s - r_dot, my_s - r_dot, mx_s + r_dot, my_s + r_dot), fill=(*dot_col, dot_alpha))
 
                 r_comp = Image.alpha_composite(Image.alpha_composite(l_bg, l_blade), l_hi)
                 r_rgba_1x = r_comp.resize((r_strip_w, rot_sz), Image.Resampling.LANCZOS)
@@ -3191,12 +3195,12 @@ class _DiscUnit:
                             )
             else:
                 d0 = np.abs(ys[:, 0])
-                a0 = np.clip(np.float32(0.75 * UI_SCALE + 0.5) - d0, 0.0, 1.0) * np.float32(150.0 / 255.0 if hud_mode else 130.0 / 255.0)
+                a0 = np.clip(np.float32(0.75 * UI_SCALE + 0.5) - d0, 0.0, 1.0) * np.float32(205.0 / 255.0 if hud_mode else 195.0 / 255.0)
                 hy = np.flatnonzero(a0 > 0.01)
                 if hy.size:
                     va0 = a0[hy][:, None]
+                    idle_col = np.array(_lerp_rgb(self.glow_rgb, (255, 255, 255), 0.42), dtype=np.float32)
                     if hud_mode:
-                        idle_col = np.array(_lerp_rgb(self.glow_rgb, (220, 232, 248), 0.35), dtype=np.float32)
                         au = np.clip(np.rint(va0[:, 0] * 255.0), 1.0, 255.0).astype(np.uint32)
                         rgb_p = idle_col[None, :] * va0
                         row_u32 = (
@@ -3206,7 +3210,6 @@ class _DiscUnit:
                             | np.minimum(au, np.rint(rgb_p[:, 2]).astype(np.uint32))
                         )
                     else:
-                        idle_col = np.array((82.0, 95.0, 122.0), dtype=np.float32)
                         rgb = self._wave_c_bg[None, :] * (1.0 - va0) + idle_col[None, :] * va0
                         row_u32 = (
                             0xFF000000
