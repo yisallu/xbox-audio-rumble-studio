@@ -1,14 +1,5 @@
-__pycache__/
-*.py[cod]
-*.pyo
-*.pyd
-.Python
-.venv/
-venv/
-env/
+/target/
 *.log
-build/
-dist/
-release/
-*.spec
+*.pdb
 *.zip
+XboxAudioRumbleStudio.settings.json
